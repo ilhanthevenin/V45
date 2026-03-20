@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gestion</title>
+  <style>
+    :root {
+      --rouge-feu: #c00;
+      --rouge-sang: #8b0000;
+      --noir: #0d0d0d;
+      --rouge-clair: #ff3333;
+      --vert-ok: #00cc66;
+      --jaune: #ffcc00;
+      --sidebar-width: 240px;
+    }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #0d0d0d 0%, #1a0000 100%);
+      color: #e0e0e0;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--noir);
+      position: fixed;
+      height: 100%;
+      overflow-y: auto;
+      box-shadow: 4px 0 15px rgba(200,0,0,0.3);
+      border-right: 2px solid var(--rouge-feu);
+    }
+    .sidebar h2 {
+      padding: 20px;
+      margin: 0;
+      font-size: 1.6rem;
+      color: var(--rouge-feu);
+      text-align: center;
+      border-bottom: 1px solid var(--rouge-sang);
+    }
+    .sidebar ul {
+      list-style: none;
+      padding: 0;
+      margin: 20px 0 0;
+    }
+    .sidebar li {
+      padding: 16px 25px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .sidebar li:hover, .sidebar li.active {
+      background: var(--rouge-sang);
+      color: white;
+      border-left: 5px solid var(--rouge-feu);
+    }
+    .main-content {
+      margin-left: var(--sidebar-width);
+      padding: 30px;
+    }
+    .card {
+      background: rgba(20,20,20,0.85);
+      border: 1px solid var(--rouge-sang);
+      border-radius: 10px;
+      padding: 25px;
+      margin-bottom: 30px;
+    }
+    h2, h3 { color: var(--rouge-feu); }
+    input, select, button, textarea {
+      padding: 12px;
+      border: 1px solid var(--rouge-sang);
+      border-radius: 6px;
+      background: #111;
+      color: #eee;
+    }
+    button {
+      background: var(--rouge-feu);
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #ff1a1a; }
+    button.refuser { background: #8b0000; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th {
+      background: var(--rouge-sang);
+      padding: 12px;
+      text-align: left;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #333;
+    }
+    .delete {
+      color: #ff6666;
+      cursor: pointer;
+      font-size: 1.5rem;
+      text-align: center;
+      font-weight: bold;
+    }
+    .positive { color: #00ff88; font-weight: bold; }
+    .negative { color: var(--rouge-clair); font-weight: bold; }
+    .paiement-ok { color: var(--vert-ok); font-weight: bold; cursor: pointer; }
+    .paiement-attente { color: var(--jaune); font-weight: bold; cursor: pointer; }
+    .paiement-non { color: var(--rouge-clair); font-weight: bold; cursor: pointer; }
+    #loginScreen {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 25px;
+      z-index: 9999;
+    }
+    .hidden { display: none !important; }
+    .note-item {
+      background: rgba(30,30,30,0.95);
+      border: 1px solid var(--rouge-sang);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .note-images {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .note-images img {
+      max-width: 210px;
+      max-height: 210px;
+      border: 2px solid #444;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    #cleanAllBtn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #8b0000;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 6px;
+      border: 2px solid #c00;
+      z-index: 1000;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+<div id="loginScreen">
+  <h2 style="color: var(--rouge-feu);">Gestion</h2>
+  <button id="btnMembre" style="font-size:1.4rem;padding:20px 70px;">Accès Membres</button>
+  <div style="color:#aaa;margin:15px 0;">— ou —</div>
+  <input id="adminPass" type="password" placeholder="Mot de passe" style="width:340px;font-size:1.2rem;">
+  <button id="btnAdmin" style="font-size:1.4rem;padding:20px 70px;">Accès Responsable</button>
+  <p id="loginError" style="color:#ff4444; min-height:24px;"></p>
+</div>
+
+<div class="sidebar hidden" id="sidebar">
+  <h2>Gestion</h2>
+  <ul id="menu"></ul>
+</div>
+
+<div class="main-content hidden" id="mainContent">
+  <div id="dashboard" class="card" style="display:none;">
+    <h2>Solde Global</h2>
+    <div id="soldeGlobal" style="font-size:3.8rem;font-weight:bold;text-align:center;color:var(--rouge-feu);">0,00 €</div>
+    <h3>Résumé ce mois</h3>
+    <p>Revenus : <span id="revenus" class="positive">0 €</span></p>
+    <p>Dépenses : <span id="depenses" class="negative">0 €</span></p>
+  </div>
+
+  <div id="operations" class="card" style="display:none;">
+    <h2>Opérations validées</h2>
+    <table><thead><tr><th>Date</th><th>Qui</th><th>Description</th><th>Montant</th><th>Type</th><th class="delete">×</th></tr></thead><tbody id="listeOps"></tbody></table>
+  </div>
+
+  <div id="demandes" class="card" style="display:none;">
+    <h2>Demandes en attente</h2>
+    <table><thead><tr><th>Date</th><th>Prénom</th><th>Montant</th><th>Type</th><th>Description</th><th>Actions</th></tr></thead><tbody id="listeDemandes"></tbody></table>
+  </div>
+
+  <div id="declarer" class="card" style="display:none;">
+    <h2>Déclarer une opération</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;">
+      <input id="prenomDecl" placeholder="Prénom / pseudo" required>
+      <input type="number" id="montantDecl" placeholder="Montant €" step="0.01" min="0.01" required>
+      <select id="typeDecl" required><option value="">— Type —</option><option value="revenus">Revenu (+)</option><option value="depense">Dépense (-)</option></select>
+      <input id="descriptionDecl" placeholder="Description" required>
+      <button onclick="envoyerOperation()">Envoyer</button>
+    </div>
+    <p id="noteAdmin" style="color:#00cc66;margin-top:15px;display:none;">Mode Responsable → ajout direct</p>
+  </div>
+
+  <div id="blocknote" class="card" style="display:none;">
+    <h2>Bloc-Notes</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:15px;">
+      <textarea id="texteBlockNote" placeholder="Écris ton message ici..." rows="4"></textarea>
+      <input type="url" id="urlImageBlockNote" placeholder="Colle un lien URL d'image (ex: https://...jpg)" />
+      <input type="file" id="photosBlockNote" multiple accept="image/*">
+      <button onclick="ajouterBlockNote()">Publier le message</button>
+    </div>
+    <h3 style="margin-top:30px;">Messages publiés</h3>
+    <div id="listeBlockNotes"></div>
+  </div>
+
+  <div id="commandes" class="card" style="display:none;">
+    <h2>Commandes</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;">
+      <select id="objetCommande" required>
+        <option value="">— Choisir l'objet —</option>
+        <option value="Feuille">Feuille</option>
+        <option value="Brique">Brique</option>
+        <option value="Drogue">Drogue</option>
+        <option value="Arme">Arme</option>
+        <option value="Objets">Objets</option>
+        <option value="Autres">Autres</option>
+      </select>
+      <input id="pourQuiCommande" placeholder="Pour qui ? (nom / groupe / personne)" type="text">
+      <input type="number" id="quantiteCommande" placeholder="Quantité" min="1" step="1" required>
+      <input type="number" id="montantCommande" placeholder="Montant total €" step="0.01" required>
+      <button onclick="creerCommande()">Créer la commande</button>
+    </div>
+    <h3 style="margin-top:30px;">Liste des commandes</h3>
+    <table>
+      <thead><tr><th>Date</th><th>Objet</th><th>Pour qui ?</th><th>Qté</th><th>Montant</th><th class="delete">×</th></tr></thead>
+      <tbody id="listeCommandes"></tbody>
+    </table>
+  </div>
+
+  <div id="groupes" class="card" style="display:none;">
+    <h2>Groupes & Membres</h2>
+    <div class="admin-only">
+      <h3>Créer un groupe</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+        <input id="nomGroupe" placeholder="Nom du groupe" required>
+        <button onclick="creerGroupe()">Créer</button>
+      </div>
+    </div>
+    <h3 style="margin-top:20px;">Liste des membres</h3>
+    <select id="selectGroupeFiltre" onchange="afficherMembres()" style="width:100%;margin:10px 0 20px;">
+      <option value="">— Tous les groupes —</option>
+    </select>
+    <table>
+      <thead><tr><th>Nom</th><th>Tél</th><th>Commentaire</th><th>Groupe</th><th>Paiement</th><th class="delete">×</th></tr></thead>
+      <tbody id="tableMembres"></tbody>
+    </table>
+    <div class="admin-only" style="margin-top:30px;">
+      <h3>Ajouter un membre</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+        <input id="nomMembre" placeholder="Nom complet" required>
+        <input id="telMembre" placeholder="Téléphone">
+        <input id="commentMembre" placeholder="Commentaire">
+        <select id="groupeMembre" required><option value="">— Groupe —</option></select>
+        <button onclick="ajouterMembre()">Ajouter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button id="cleanAllBtn">⚠ Nettoyer TOUT (admin only)</button>
+
+<script>
+// ────────────────────────────────────────────── CONFIG
+const ADMIN_PASSWORD = "ventoline";
+let ops = JSON.parse(localStorage.getItem('drOpsV8')) || [];
+let demandes = JSON.parse(localStorage.getItem('drDemandesV2')) || [];
+let groupes = JSON.parse(localStorage.getItem('drGroupesV2')) || [];
+let membres = JSON.parse(localStorage.getItem('drMembresV2')) || [];
+let blockNotes = JSON.parse(localStorage.getItem('drBlockNotesV1')) || [];
+let commandes = JSON.parse(localStorage.getItem('drCommandesV1')) || [];
+let currentAccess = null;
+
+function formatEuro(m) { return Number(m).toLocaleString('fr-FR',{minimumFractionDigits:2}) + " €"; }
+
+function saveAll() {
+  localStorage.setItem('drOpsV8', JSON.stringify(ops));
+  localStorage.setItem('drDemandesV2', JSON.stringify(demandes));
+  localStorage.setItem('drGroupesV2', JSON.stringify(groupes));
+  localStorage.setItem('drMembresV2', JSON.stringify(membres));
+  localStorage.setItem('drBlockNotesV1', JSON.stringify(blockNotes));
+  localStorage.setItem('drCommandesV1', JSON.stringify(commandes));
+}
+
+function isAdmin() { return currentAccess === 'admin'; }
+
+// ────────────────────────────────────────────── LOGIN
+document.getElementById('btnMembre').onclick = () => { currentAccess = 'membre'; demarrerApp(); };
+document.getElementById('btnAdmin').onclick = () => {
+  if (document.getElementById('adminPass').value === ADMIN_PASSWORD) {
+    currentAccess = 'admin';
+    demarrerApp();
+  } else {
+    document.getElementById('loginError').textContent = "Mot de passe incorrect";
+  }
+};
+
+// ────────────────────────────────────────────── DÉMARRAGE
+function demarrerApp() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('sidebar').classList.remove('hidden');
+  document.getElementById('mainContent').classList.remove('hidden');
+  document.getElementById('cleanAllBtn').style.display = isAdmin() ? 'block' : 'none';
+
+  const menu = document.getElementById('menu');
+  menu.innerHTML = isAdmin() ? `
+    <li class="active" onclick="showSection('dashboard')">Dashboard</li>
+    <li onclick="showSection('operations')">Opérations</li>
+    <li onclick="showSection('demandes')">Demandes</li>
+    <li onclick="showSection('declarer')">Déclarer</li>
+    <li onclick="showSection('blocknote')">Bloc-Notes</li>
+    <li onclick="showSection('commandes')">Commandes</li>
+    <li onclick="showSection('groupes')">Groupes & Membres</li>
+    <li onclick="logout()" style="margin-top:40px;color:#ff6666;">Déconnexion</li>
+  ` : `
+    <li class="active" onclick="showSection('groupes')">Groupes & Membres</li>
+    <li onclick="showSection('declarer')">Déclarer opération</li>
+    <li onclick="showSection('blocknote')">Bloc-Notes</li>
+    <li onclick="showSection('commandes')">Commandes</li>
+    <li onclick="logout()" style="margin-top:60px;color:#ff6666;">Déconnexion</li>
+  `;
+
+  document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin() ? 'block' : 'none');
+  document.querySelectorAll('.delete').forEach(el => el.style.display = isAdmin() ? 'table-cell' : 'none');
+  document.getElementById('noteAdmin').style.display = isAdmin() ? 'block' : 'none';
+
+  majSelectGroupes();
+  showSection(isAdmin() ? 'dashboard' : 'groupes');
+
+  if (isAdmin()) {
+    afficherOps();
+    afficherDemandes();
+    calculerSolde();
+  }
+  afficherMembres();
+  afficherBlockNotes();
+  afficherCommandes();
+}
+
+// Nettoyage total (admin only)
+document.getElementById('cleanAllBtn').onclick = () => {
+  if (!isAdmin()) return;
+  if (confirm("VRAIMENT tout effacer ?\nOpérations, demandes, commandes, notes, membres, groupes — tout sera perdu !")) {
+    localStorage.clear();
+    location.reload();
+  }
+};
+
+// ────────────────────────────────────────────── NAVIGATION
+function showSection(id) {
+  document.querySelectorAll('#mainContent > div').forEach(s => s.style.display = 'none');
+  document.getElementById(id).style.display = 'block';
+  document.querySelectorAll('#menu li').forEach(li => li.classList.remove('active'));
+  const li = document.querySelector(`#menu li[onclick="showSection('${id}')"]`);
+  if (li) li.classList.add('active');
+  if (['groupes','declarer'].includes(id)) majSelectGroupes();
+  if (id === 'blocknote') afficherBlockNotes();
+  if (id === 'commandes') afficherCommandes();
+  if (id === 'demandes') afficherDemandes();
+}
+
+function logout() { currentAccess = null; location.reload(); }
+
+// ────────────────────────────────────────────── GROUPES & MEMBRES
+function majSelectGroupes() {
+  const selects = document.querySelectorAll('#groupeMembre, #selectGroupeFiltre');
+  selects.forEach(sel => {
+    sel.innerHTML = '<option value="">— Choisir / Tous —</option>';
+    groupes.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g.nom;
+      opt.textContent = g.nom;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function creerGroupe() {
+  if (!isAdmin()) return;
+  const nom = document.getElementById('nomGroupe').value.trim();
+  if (!nom) return alert("Nom obligatoire");
+  groupes.push({id: Date.now(), nom});
+  saveAll();
+  majSelectGroupes();
+  document.getElementById('nomGroupe').value = '';
+}
+
+function ajouterMembre() {
+  if (!isAdmin()) return;
+  const nom = document.getElementById('nomMembre').value.trim();
+  const tel = document.getElementById('telMembre').value.trim();
+  const comm = document.getElementById('commentMembre').value.trim();
+  const groupe = document.getElementById('groupeMembre').value;
+  if (!nom || !groupe) return alert("Nom et groupe obligatoires");
+  membres.push({id: Date.now(), nom, tel: tel||'-', commentaire: comm||'-', groupe, statut: 'attente'});
+  saveAll();
+  afficherMembres();
+}
+
+function afficherMembres() {
+  const tbody = document.getElementById('tableMembres');
+  const filtre = document.getElementById('selectGroupeFiltre').value;
+  tbody.innerHTML = '';
+  const filtered = filtre ? membres.filter(m => m.groupe === filtre) : membres;
+  filtered.forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${m.nom}</td>
+      <td>${m.tel}</td>
+      <td>${m.commentaire}</td>
+      <td>${m.groupe}</td>
+      <td class="${m.statut==='ok'?'paiement-ok':m.statut==='attente'?'paiement-attente':'paiement-non'}" ${isAdmin() ? `onclick="togglePaiement(${m.id})"` : ''}>
+        ${m.statut.toUpperCase()}
+      </td>
+      <td class="delete" onclick="${isAdmin() ? `supprimerMembre(${m.id})` : ''}">×</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function togglePaiement(id) {
+  if (!isAdmin()) return;
+  const m = membres.find(x => x.id === id);
+  m.statut = m.statut === 'attente' ? 'ok' : m.statut === 'ok' ? 'non' : 'attente';
+  saveAll();
+  afficherMembres();
+}
+
+function supprimerMembre(id) {
+  if (!isAdmin() || !confirm("Supprimer ce membre ?")) return;
+  membres = membres.filter(x => x.id !== id);
+  saveAll();
+  afficherMembres();
+}
+
+// ────────────────────────────────────────────── OPÉRATIONS & DEMANDES
+function envoyerOperation() {
+  const prenom = document.getElementById('prenomDecl').value.trim();
+  const montant = parseFloat(document.getElementById('montantDecl').value);
+  const type = document.getElementById('typeDecl').value;
+  const desc = document.getElementById('descriptionDecl').value.trim();
+  if (!prenom || isNaN(montant) || montant <= 0 || !type || !desc) {
+    alert("Champs obligatoires + montant positif !");
+    return;
+  }
+  const date = new Date().toISOString().slice(0,10);
+  if (isAdmin()) {
+    ops.push({ id: Date.now(), date, qui: prenom + " (resp.)", description: desc, montant: type === "revenus" ? montant : -montant, type });
+    alert("Ajout direct OK");
+    afficherOps();
+    calculerSolde();
+  } else {
+    demandes.push({ id: Date.now(), date, prenom, montant, type, description: desc });
+    alert("Demande envoyée");
+    afficherDemandes();
+  }
+  saveAll();
+  document.querySelectorAll('#declarer input, #declarer select').forEach(el => el.value = '');
+}
+
+function afficherOps() {
+  const tbody = document.getElementById('listeOps');
+  tbody.innerHTML = '';
+  ops.forEach(op => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${op.date}</td>
+      <td>${op.qui}</td>
+      <td>${op.description}</td>
+      <td class="${op.montant >= 0 ? 'positive' : 'negative'}">${formatEuro(op.montant)}</td>
+      <td>${op.type}</td>
+      <td class="delete" onclick="${isAdmin() ? `supprimerOp(${op.id})` : ''}">×</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function supprimerOp(id) {
+  if (!isAdmin() || !confirm("Supprimer cette opération ?")) return;
+  ops = ops.filter(o => o.id !== id);
+  saveAll();
+  afficherOps();
+  calculerSolde();
+}
+
+function afficherDemandes() {
+  const tbody = document.getElementById('listeDemandes');
+  tbody.innerHTML = '';
+  demandes.forEach(d => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${d.date}</td>
+      <td>${d.prenom}</td>
+      <td class="${d.type === 'revenus' ? 'positive' : 'negative'}">${formatEuro(d.montant)}</td>
+      <td>${d.type}</td>
+      <td>${d.description}</td>
+      <td style="white-space:nowrap;">
+        <button onclick="validerDemande(${d.id})" style="background:var(--vert-ok)">Valider</button>
+        <button onclick="refuserDemande(${d.id})" class="refuser">Refuser</button>
+        <span class="delete" onclick="supprimerDemande(${d.id})" title="Supprimer demande">×</span>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function validerDemande(id) {
+  if (!isAdmin()) return;
+  const d = demandes.find(x => x.id === id);
+  ops.push({ id: Date.now(), date: d.date, qui: d.prenom, description: d.description, montant: d.type === "revenus" ? d.montant : -d.montant, type: d.type });
+  demandes = demandes.filter(x => x.id !== id);
+  saveAll();
+  afficherDemandes();
+  afficherOps();
+  calculerSolde();
+}
+
+function refuserDemande(id) {
+  if (!isAdmin() || !confirm("Refuser cette demande ?")) return;
+  demandes = demandes.filter(x => x.id !== id);
+  saveAll();
+  afficherDemandes();
+}
+
+function supprimerDemande(id) {
+  if (!isAdmin() || !confirm("Supprimer cette demande (irréversible) ?")) return;
+  demandes = demandes.filter(x => x.id !== id);
+  saveAll();
+  afficherDemandes();
+}
+
+function calculerSolde() {
+  let solde = ops.reduce((s, o) => s + o.montant, 0);
+  document.getElementById('soldeGlobal').textContent = formatEuro(solde);
+  const mois = new Date().toISOString().slice(0,7);
+  let rev = 0, dep = 0;
+  ops.forEach(o => {
+    if (o.date.startsWith(mois)) {
+      if (o.montant > 0) rev += o.montant;
+      else dep += Math.abs(o.montant);
+    }
+  });
+  document.getElementById('revenus').textContent = formatEuro(rev);
+  document.getElementById('depenses').textContent = formatEuro(dep);
+}
+
+// ────────────────────────────────────────────── BLOC-NOTES
+function ajouterBlockNote() {
+  const texte = document.getElementById('texteBlockNote').value.trim();
+  const urlImage = document.getElementById('urlImageBlockNote').value.trim();
+  const fileInput = document.getElementById('photosBlockNote');
+  const files = Array.from(fileInput.files);
+  if (!texte) return alert("Le message est obligatoire !");
+
+  const date = new Date().toISOString().slice(0,10);
+  const newNote = { id: Date.now(), date, texte, images: [], urlImages: [] };
+
+  if (urlImage) {
+    if (urlImage.match(/^https?:\/\/.*\.(jpg|jpeg|png|gif|webp)$/i)) {
+      newNote.urlImages.push(urlImage);
+    } else {
+      alert("Lien image invalide (doit finir par .jpg .png .gif .webp etc.)");
+      return;
+    }
+  }
+
+  if (files.length === 0) {
+    blockNotes.push(newNote);
+    saveAll();
+    afficherBlockNotes();
+    resetBlockNoteForm();
+    return;
+  }
+
+  let loaded = 0;
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      newNote.images.push(e.target.result);
+      loaded++;
+      if (loaded === files.length) {
+        blockNotes.push(newNote);
+        saveAll();
+        afficherBlockNotes();
+        resetBlockNoteForm();
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function resetBlockNoteForm() {
+  document.getElementById('texteBlockNote').value = '';
+  document.getElementById('urlImageBlockNote').value = '';
+  document.getElementById('photosBlockNote').value = '';
+}
+
+function afficherBlockNotes() {
+  const container = document.getElementById('listeBlockNotes');
+  container.innerHTML = '';
+  blockNotes.sort((a,b) => b.id - a.id);
+  blockNotes.forEach(note => {
+    const div = document.createElement('div');
+    div.className = 'note-item';
+    let imgHTML = '';
+    if (note.images?.length) imgHTML += note.images.map(src => `<img src="${src}" alt="photo">`).join('');
+    if (note.urlImages?.length) imgHTML += note.urlImages.map(url => `<img src="${url}" alt="image">`).join('');
+    if (imgHTML) imgHTML = '<div class="note-images">' + imgHTML + '</div>';
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>${note.date}</strong>
+        ${isAdmin() ? `<span class="delete" onclick="supprimerBlockNote(${note.id})" title="Supprimer note">×</span>` : ''}
+      </div>
+      <p style="white-space:pre-wrap;">${note.texte}</p>
+      ${imgHTML}
+    `;
+    container.appendChild(div);
+  });
+}
+
+function supprimerBlockNote(id) {
+  if (!isAdmin() || !confirm("Supprimer cette note ?")) return;
+  blockNotes = blockNotes.filter(n => n.id !== id);
+  saveAll();
+  afficherBlockNotes();
+}
+
+// ────────────────────────────────────────────── COMMANDES
+function creerCommande() {
+  const objet = document.getElementById('objetCommande').value;
+  const pourQui = document.getElementById('pourQuiCommande').value.trim();
+  const quantite = parseInt(document.getElementById('quantiteCommande').value);
+  const montant = parseFloat(document.getElementById('montantCommande').value);
+  if (!objet || !quantite || quantite < 1 || !montant || montant <= 0) {
+    alert("Objet + quantité ≥ 1 + montant positif obligatoires !");
+    return;
+  }
+  const date = new Date().toISOString().slice(0,10);
+  commandes.push({ id: Date.now(), date, objet, pourQui: pourQui || "—", quantite, montant });
+  saveAll();
+  afficherCommandes();
+  document.querySelectorAll('#commandes input, #commandes select').forEach(el => el.value = '');
+  alert("Commande créée");
+}
+
+function afficherCommandes() {
+  const tbody = document.getElementById('listeCommandes');
+  tbody.innerHTML = '';
+  commandes.sort((a,b) => b.id - a.id);
+  commandes.forEach(cmd => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${cmd.date}</td>
+      <td>${cmd.objet}</td>
+      <td>${cmd.pourQui}</td>
+      <td>${cmd.quantite}</td>
+      <td class="positive">${formatEuro(cmd.montant)}</td>
+      <td class="delete" onclick="${isAdmin() ? `supprimerCommande(${cmd.id})` : ''}">×</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function supprimerCommande(id) {
+  if (!isAdmin() || !confirm("Supprimer cette commande ?")) return;
+  commandes = commandes.filter(c => c.id !== id);
+  saveAll();
+  afficherCommandes();
+}
+</script>
+</body>
+</html>
